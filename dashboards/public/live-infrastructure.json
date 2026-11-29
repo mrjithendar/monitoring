@@ -626,7 +626,7 @@
     {
       "type": "stat",
       "title": "mTLS share",
-      "description": "Requests received over mutual TLS. The rest arrived in plain text: only PERMISSIVE ports accept it (Harbor's registry :5000).",
+      "description": "Requests received over mutual TLS. The rest arrived in plain text: only PERMISSIVE ports accept it.",
       "datasource": {
         "type": "prometheus",
         "uid": "roboshop-prometheus"
