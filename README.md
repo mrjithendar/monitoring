@@ -88,16 +88,15 @@ first event.
 hand (Actions → Deploy dashboards → Run workflow). It uses ServiceAccount
 `grafana-dashboards/github-dashboards-deployer`, which may manage ConfigMaps in that namespace and nothing else.
 
-One-time setup, after k8s-deployments has created that ServiceAccount:
-
-```bash
-scripts/setup-ci-access.sh       # current kubectl context; KUBE_CONTEXT=<name> to choose another
-```
-
-It creates the ServiceAccount's token Secret (not Terraform's, so the token stays out of Terraform state), checks
-what the token may do, creates the GitHub environment `mk4` (deployments from `main` only) and stores
-`MK4_API_SERVER`, `MK4_CA_DATA` (variables) and `MK4_DASHBOARDS_TOKEN` (environment secret). Until then the workflow
-checks and renders, then stops with a notice.
+The dashboards deploy to the Contabo k3s cluster. Its API only answers the administrators' addresses, so the job
+reaches it through an SSH tunnel (`.github/actions/contabo-k3s-api`). The tunnel logs in as user `kube-tunnel`,
+which can only forward to the API. Nothing is set by hand: once k8s-deployments has created that ServiceAccount on
+the cluster, run mrjithendar/k8s-deployments → Actions → **Contabo k3s CI access** (`contabo-k3s/ci-access.yml`
+there). It creates the ServiceAccount's token Secret (not Terraform's, so the token stays out of Terraform state)
+and the GitHub environment `contabo-k3s` here (deployments from `main` only). It then stores
+`CONTABO_K3S_SSH_KEY`, `CONTABO_K3S_SSH_HOST`, `CONTABO_K3S_CA_DATA` and `CONTABO_K3S_DASHBOARDS_TOKEN` there. Until
+then the workflow checks and renders, then stops with a notice. `scripts/setup-ci-access.sh` is mk4's (`MK4_*`,
+environment `mk4`).
 
 ## History
 
