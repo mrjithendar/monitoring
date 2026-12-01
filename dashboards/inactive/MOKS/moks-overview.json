@@ -1,17 +1,17 @@
 {
-  "uid": "moks-platform",
-  "title": "MOKS · Jobs, connectors and data",
-  "description": "The machinery: job queue, connectors, approvals and actions, database and backups, processes.",
+  "uid": "moks-overview",
+  "title": "MOKS · Overview",
+  "description": "MOKS at a glance: is it up, is it answering, is work waiting, what does it cost. The other MOKS dashboards are under the link at the top.",
   "tags": [
     "moks",
-    "jobs",
-    "durability"
+    "sre",
+    "overview"
   ],
   "editable": false,
   "graphTooltip": 1,
   "timezone": "browser",
   "time": {
-    "from": "now-24h",
+    "from": "now-6h",
     "to": "now"
   },
   "refresh": "1m",
@@ -21,18 +21,6 @@
   "timepicker": {},
   "weekStart": "",
   "links": [
-    {
-      "title": "Live infrastructure",
-      "type": "link",
-      "url": "/grafana/d/live-infrastructure",
-      "icon": "dashboard",
-      "tooltip": "All public dashboards",
-      "asDropdown": false,
-      "includeVars": false,
-      "keepTime": false,
-      "targetBlank": false,
-      "tags": []
-    },
     {
       "title": "MOKS dashboards",
       "type": "dashboards",
@@ -169,8 +157,8 @@
     },
     {
       "type": "stat",
-      "title": "Jobs queued",
-      "description": "Jobs waiting to run, every class (interactive = investigations).",
+      "title": "Processes scraped",
+      "description": "Share of MOKS processes Prometheus can scrape (api, worker, crewai, executor, terminal). Below 100% means a pod is down or its metrics port is unreachable (alert MoksMetricsDown).",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -181,27 +169,38 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(max by (job_class) (moks_jobs_queued{job=\"moks\"}))",
+          "expr": "sum(up{job=\"moks\"}) / count(up{job=\"moks\"})",
           "legendFormat": "__auto",
-          "refId": "A"
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "percentunit",
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "red",
                 "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.99
+              },
+              {
+                "color": "green",
+                "value": 1
               }
             ]
           },
           "color": {
             "mode": "thresholds"
           },
-          "noValue": "0"
+          "noValue": "no target"
         },
         "overrides": []
       },
@@ -214,7 +213,7 @@
           "values": false
         },
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "textMode": "value",
         "orientation": "auto",
@@ -230,8 +229,8 @@
     },
     {
       "type": "stat",
-      "title": "Jobs running",
-      "description": "Jobs running across workers.",
+      "title": "API requests/s",
+      "description": "Requests the API answered per second, every route and status.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -242,14 +241,14 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(max by (job_class) (moks_jobs_running{job=\"moks\"}))",
+          "expr": "sum (rate(moks_http_requests_total{job=\"moks\"}[$__rate_interval]))",
           "legendFormat": "__auto",
           "refId": "A"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "reqps",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -262,7 +261,8 @@
           "color": {
             "mode": "thresholds"
           },
-          "noValue": "0"
+          "noValue": "0",
+          "decimals": 2
         },
         "overrides": []
       },
@@ -291,8 +291,8 @@
     },
     {
       "type": "stat",
-      "title": "Jobs refused (queue full)",
-      "description": "Jobs refused in the time range because their queue was full.",
+      "title": "API 5xx (10m)",
+      "description": "Share of API responses that were server errors over the last 10 minutes. MoksApiErrors fires above 5%.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -303,7 +303,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum (increase(moks_jobs_rejected_total{job=\"moks\"}[$__range]))",
+          "expr": "sum(rate(moks_http_requests_total{job=\"moks\", status=~\"5..\"}[10m])) / clamp_min(sum(rate(moks_http_requests_total{job=\"moks\"}[10m])), 1e-9)",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true,
@@ -313,7 +313,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "percentunit",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -322,15 +322,20 @@
                 "value": null
               },
               {
+                "color": "orange",
+                "value": 0.01
+              },
+              {
                 "color": "red",
-                "value": 1
+                "value": 0.05
               }
             ]
           },
           "color": {
             "mode": "thresholds"
           },
-          "noValue": "0"
+          "noValue": "0",
+          "decimals": 2
         },
         "overrides": []
       },
@@ -359,8 +364,8 @@
     },
     {
       "type": "stat",
-      "title": "Jobs abandoned",
-      "description": "Jobs whose worker stopped in the time range (they are retried or failed by the reaper).",
+      "title": "API p95",
+      "description": "95th percentile API latency over 10 minutes, every route. Slow routes are on the Traffic row.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -371,7 +376,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum (increase(moks_jobs_abandoned_total{job=\"moks\"}[$__range]))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(moks_http_request_duration_seconds_bucket{job=\"moks\"}[10m])))",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true,
@@ -381,7 +386,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "s",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -392,13 +397,17 @@
               {
                 "color": "orange",
                 "value": 1
+              },
+              {
+                "color": "red",
+                "value": 2.5
               }
             ]
           },
           "color": {
             "mode": "thresholds"
           },
-          "noValue": "0"
+          "noValue": "no requests"
         },
         "overrides": []
       },
@@ -427,8 +436,8 @@
     },
     {
       "type": "stat",
-      "title": "Database size",
-      "description": "Size of the MOKS database.",
+      "title": "Investigations running",
+      "description": "Investigations running across workers right now.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -439,14 +448,14 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(moks_database_size_bytes{job=\"moks\"})",
+          "expr": "sum(moks_investigations_running{job=\"moks\"})",
           "legendFormat": "__auto",
           "refId": "A"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
+          "unit": "short",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -488,8 +497,8 @@
     },
     {
       "type": "stat",
-      "title": "Last backup run",
-      "description": "The latest moks-backup run, as the worker last read it. 'no run recorded' until a backup has run (mk4 has no moks-backup CronJob).",
+      "title": "Oldest job waiting",
+      "description": "Age of the oldest due job or queued investigation in any class. MoksJobsWaiting fires after 15 minutes.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -500,7 +509,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(moks_backup_last_run_success{job=\"moks\"})",
+          "expr": "max(moks_jobs_oldest_age_seconds{job=\"moks\"})",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true,
@@ -510,52 +519,28 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "s",
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
-                "color": "red",
+                "color": "green",
                 "value": null
               },
               {
-                "color": "green",
-                "value": 1
+                "color": "orange",
+                "value": 300
+              },
+              {
+                "color": "red",
+                "value": 900
               }
             ]
           },
           "color": {
             "mode": "thresholds"
           },
-          "noValue": "no run recorded",
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "failed",
-                  "color": "red",
-                  "index": 0
-                },
-                "1": {
-                  "text": "succeeded",
-                  "color": "green",
-                  "index": 1
-                }
-              }
-            },
-            {
-              "type": "special",
-              "options": {
-                "match": "nan",
-                "result": {
-                  "text": "no run recorded",
-                  "color": "orange",
-                  "index": 2
-                }
-              }
-            }
-          ]
+          "noValue": "0"
         },
         "overrides": []
       },
@@ -583,22 +568,9 @@
       }
     },
     {
-      "type": "row",
-      "title": "Job queue",
-      "collapsed": false,
-      "panels": [],
-      "id": 8,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 5
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Queued by class",
-      "description": "Jobs waiting to run, by class.",
+      "type": "stat",
+      "title": "Investigations",
+      "description": "Investigations that finished in the selected time range, any outcome and engine.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -609,261 +581,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (job_class) (moks_jobs_queued{job=\"moks\"})",
-          "legendFormat": "{{job_class}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            },
-            "axisSoftMin": 0,
-            "barAlignment": 0
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 9,
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 0,
-        "y": 6
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Running by class",
-      "description": "Jobs running across workers, by class.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "max by (job_class) (moks_jobs_running{job=\"moks\"})",
-          "legendFormat": "{{job_class}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            },
-            "axisSoftMin": 0,
-            "barAlignment": 0
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 10,
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 8,
-        "y": 6
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Oldest due job",
-      "description": "Age of the oldest due job per class. MoksJobsWaiting fires above 15 minutes.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "max by (job_class) (moks_jobs_oldest_age_seconds{job=\"moks\"})",
-          "legendFormat": "{{job_class}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            },
-            "axisSoftMin": 0,
-            "barAlignment": 0
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 11,
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 16,
-        "y": 6
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Schedule delay p95",
-      "description": "How long a due job waited for a worker.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le, job_class) (rate(moks_job_schedule_delay_seconds_bucket{job=\"moks\"}[$__interval])))",
-          "legendFormat": "{{job_class}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "gradientMode": "none",
-            "showPoints": "always",
-            "pointSize": 5,
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            },
-            "axisSoftMin": 0,
-            "barAlignment": 0
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "interval": "15m",
-      "id": 12,
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 0,
-        "y": 14
-      }
-    },
-    {
-      "type": "bargauge",
-      "title": "Runtime p95 by job type",
-      "description": "95th percentile job duration in the time range, by type (knowledge_sync, eval_run, ml_anomaly_train, learning_purge...).",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le, type) (increase(moks_job_runtime_seconds_bucket{job=\"moks\"}[$__range])))",
-          "legendFormat": "{{type}}",
+          "expr": "sum (increase(moks_investigations_total{job=\"moks\"}[$__range]))",
+          "legendFormat": "__auto",
           "refId": "A",
           "instant": true,
           "range": false,
@@ -872,8 +591,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
-          "min": 0,
+          "unit": "short",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -884,40 +602,39 @@
             ]
           },
           "color": {
-            "mode": "continuous-BlYlRd"
-          }
+            "mode": "thresholds"
+          },
+          "noValue": "0"
         },
         "overrides": []
       },
       "options": {
-        "orientation": "horizontal",
-        "displayMode": "gradient",
-        "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "auto",
-        "sizing": "auto",
-        "minVizHeight": 10,
-        "maxVizHeight": 300,
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ],
           "fields": "",
           "values": false
-        }
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true
       },
-      "id": 13,
+      "id": 8,
       "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 8,
-        "y": 14
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 5
       }
     },
     {
-      "type": "timeseries",
-      "title": "Retries, abandoned and refused",
-      "description": "Per bar.",
+      "type": "stat",
+      "title": "Investigations failed",
+      "description": "Share of investigations in the time range that ended failed (not cancelled or abandoned).",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -928,36 +645,380 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (type) (increase(moks_job_retries_total{job=\"moks\"}[$__interval]))",
-          "legendFormat": "retried · {{type}}",
-          "refId": "A"
+          "expr": "sum (increase(moks_investigations_total{job=\"moks\", outcome=\"failed\"}[$__range])) / clamp_min(sum (increase(moks_investigations_total{job=\"moks\"}[$__range])), 1)",
+          "legendFormat": "__auto",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.1
+              },
+              {
+                "color": "red",
+                "value": 0.3
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "0"
         },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true
+      },
+      "id": 9,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Model spend",
+      "description": "Estimated LLM cost in the time range, from the provider's token counts and MOKS's price table.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (type) (increase(moks_jobs_abandoned_total{job=\"moks\"}[$__interval]))",
-          "legendFormat": "abandoned · {{type}}",
-          "refId": "B"
+          "expr": "sum (increase(moks_llm_cost_usd_total{job=\"moks\"}[$__range]))",
+          "legendFormat": "__auto",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "0",
+          "decimals": 2
         },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true
+      },
+      "id": 10,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "MOKS alerts firing",
+      "description": "MOKS alert rules firing now (Prometheus rule groups moks, moks-durability, moks-search). mk4 has no Alertmanager, so this is where they show.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (job_class) (increase(moks_jobs_rejected_total{job=\"moks\"}[$__interval]))",
-          "legendFormat": "refused · {{job_class}}",
-          "refId": "C"
+          "expr": "count(ALERTS{alertstate=\"firing\", alertname=~\"Moks.*\"})",
+          "legendFormat": "__auto",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true
+      },
+      "id": 11,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Last good backup",
+      "description": "Time since the last successful off-cluster backup of the MOKS database (moks-backup CronJob). 'never' means none is recorded.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(time() - max(moks_backup_last_success_timestamp_seconds{job=\"moks\"})) and on() (max(moks_backup_last_success_timestamp_seconds{job=\"moks\"}) > 0)",
+          "legendFormat": "__auto",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10800
+              },
+              {
+                "color": "red",
+                "value": 86400
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "never"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true
+      },
+      "id": 12,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Database volume used",
+      "description": "MOKS database size over its volume (database.volumeGiB). PostgreSQL stops writing when the volume is full.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(moks_database_size_bytes{job=\"moks\"}) / max(moks_database_volume_bytes{job=\"moks\"})",
+          "legendFormat": "__auto",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.7
+              },
+              {
+                "color": "red",
+                "value": 0.85
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true
+      },
+      "id": 13,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 5
+      }
+    },
+    {
+      "type": "row",
+      "title": "API traffic",
+      "collapsed": false,
+      "panels": [],
+      "id": 14,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Requests by status class",
+      "description": "API responses per second by status class. 4xx is mostly expired sessions (401) and conflicts (409).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (code) (label_replace(rate(moks_http_requests_total{job=\"moks\"}[$__rate_interval]), \"code\", \"${1}xx\", \"status\", \"(.)..\"))",
+          "legendFormat": "{{code}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
           "custom": {
-            "drawStyle": "bars",
+            "drawStyle": "line",
             "lineWidth": 1,
-            "fillOpacity": 70,
+            "fillOpacity": 12,
             "gradientMode": "none",
             "showPoints": "never",
             "pointSize": 5,
@@ -973,48 +1034,78 @@
             "mode": "palette-classic"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "4xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "legend": {
-          "displayMode": "table",
+          "displayMode": "list",
           "placement": "bottom",
           "showLegend": true,
-          "calcs": [
-            "sum"
-          ]
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
         }
       },
-      "interval": "15m",
-      "id": 14,
+      "id": 15,
       "gridPos": {
         "h": 8,
         "w": 8,
-        "x": 16,
-        "y": 14
-      }
-    },
-    {
-      "type": "row",
-      "title": "Connectors",
-      "collapsed": false,
-      "panels": [],
-      "id": 15,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 22
+        "y": 10
       }
     },
     {
       "type": "timeseries",
-      "title": "Connector calls by outcome",
-      "description": "Calls to Kubernetes, Prometheus, Loki, Grafana, Git, Argo CD, PostgreSQL, Redis and the rest.",
+      "title": "API latency",
+      "description": "API latency across every route.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1025,14 +1116,32 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (connector_type, outcome) (rate(moks_connector_requests_total{job=\"moks\"}[$__rate_interval]))",
-          "legendFormat": "{{connector_type}} · {{outcome}}",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(moks_http_request_duration_seconds_bucket{job=\"moks\"}[$__rate_interval])))",
+          "legendFormat": "p50",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(moks_http_request_duration_seconds_bucket{job=\"moks\"}[$__rate_interval])))",
+          "legendFormat": "p95",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(moks_http_request_duration_seconds_bucket{job=\"moks\"}[$__rate_interval])))",
+          "legendFormat": "p99",
+          "refId": "C"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "cps",
+          "unit": "s",
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
@@ -1042,7 +1151,7 @@
             "pointSize": 5,
             "spanNulls": false,
             "stacking": {
-              "mode": "normal",
+              "mode": "none",
               "group": "A"
             },
             "axisSoftMin": 0,
@@ -1070,14 +1179,14 @@
       "gridPos": {
         "h": 8,
         "w": 8,
-        "x": 0,
-        "y": 23
+        "x": 8,
+        "y": 10
       }
     },
     {
       "type": "timeseries",
-      "title": "Connector latency p95",
-      "description": "Per connector type.",
+      "title": "Slowest routes (p95)",
+      "description": "The five routes with the highest 95th percentile latency in each window. Tests of connectors and models wait on the far side.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1088,8 +1197,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, connector_type) (rate(moks_connector_latency_seconds_bucket{job=\"moks\"}[$__rate_interval])))",
-          "legendFormat": "{{connector_type}}",
+          "expr": "topk(5, histogram_quantile(0.95, sum by (le, route) (rate(moks_http_request_duration_seconds_bucket{job=\"moks\"}[$__rate_interval]))))",
+          "legendFormat": "{{route}}",
           "refId": "A"
         }
       ],
@@ -1133,14 +1242,14 @@
       "gridPos": {
         "h": 8,
         "w": 8,
-        "x": 8,
-        "y": 23
+        "x": 16,
+        "y": 10
       }
     },
     {
-      "type": "bargauge",
-      "title": "Connector failures in the range",
-      "description": "Calls that did not succeed in the time range. auth: the stored credential is wrong or expired; unavailable: the service did not answer.",
+      "type": "timeseries",
+      "title": "Server errors by route",
+      "description": "Routes answering 5xx. Find the request in Loki with the Request ID the portal shows (event=\"http_request\").",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1151,207 +1260,59 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (connector_type, operation, outcome) (increase(moks_connector_requests_total{job=\"moks\", outcome!=\"ok\"}[$__range])) > 0",
-          "legendFormat": "{{connector_type}} {{operation}} · {{outcome}}",
-          "refId": "A",
-          "instant": true,
-          "range": false,
-          "format": "time_series"
+          "expr": "sum by (route, status) (rate(moks_http_requests_total{job=\"moks\", status=~\"5..\"}[$__rate_interval])) > 0",
+          "legendFormat": "{{status}} {{route}}",
+          "refId": "A"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "orange",
-                "value": null
-              }
-            ]
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 12,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "axisSoftMin": 0,
+            "barAlignment": 0
           },
           "color": {
-            "mode": "thresholds"
+            "mode": "palette-classic"
           }
         },
         "overrides": []
       },
       "options": {
-        "orientation": "horizontal",
-        "displayMode": "gradient",
-        "showUnfilled": true,
-        "valueMode": "color",
-        "namePlacement": "auto",
-        "sizing": "auto",
-        "minVizHeight": 10,
-        "maxVizHeight": 300,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
       },
       "id": 18,
       "gridPos": {
         "h": 8,
-        "w": 8,
-        "x": 16,
-        "y": 23
-      }
-    },
-    {
-      "type": "row",
-      "title": "Approvals and actions",
-      "collapsed": false,
-      "panels": [],
-      "id": 19,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
+        "w": 12,
         "x": 0,
-        "y": 31
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Approval decisions",
-      "description": "Approve, reject and force_approve, per bar.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum by (decision) (increase(moks_approvals_total{job=\"moks\"}[$__interval]))",
-          "legendFormat": "{{decision}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 70,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            },
-            "axisSoftMin": 0,
-            "barAlignment": 0
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "sum"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "interval": "1h",
-      "id": 20,
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 0,
-        "y": 32
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Remediation actions",
-      "description": "Approved actions by outcome, per bar.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum by (action, outcome) (increase(moks_actions_total{job=\"moks\"}[$__interval]))",
-          "legendFormat": "{{action}} · {{outcome}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "bars",
-            "lineWidth": 1,
-            "fillOpacity": 70,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            },
-            "axisSoftMin": 0,
-            "barAlignment": 0
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "sum"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "interval": "1h",
-      "id": 21,
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 8,
-        "y": 32
+        "y": 18
       }
     },
     {
       "type": "timeseries",
       "title": "Policy denials",
-      "description": "Requests refused by policy, by kind, per bar.",
+      "description": "Requests refused by RBAC, CSRF, namespace scope, secrets policy, self-approval and plan-hash checks, per bar. A burst of rbac or csrf after a release is worth a look.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1405,32 +1366,32 @@
           "sort": "desc"
         }
       },
-      "interval": "15m",
-      "id": 22,
+      "interval": "5m",
+      "id": 19,
       "gridPos": {
         "h": 8,
-        "w": 8,
-        "x": 16,
-        "y": 32
+        "w": 12,
+        "x": 12,
+        "y": 18
       }
     },
     {
       "type": "row",
-      "title": "Database and backups",
+      "title": "Work and spend",
       "collapsed": false,
       "panels": [],
-      "id": 23,
+      "id": 20,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 40
+        "y": 26
       }
     },
     {
       "type": "timeseries",
-      "title": "Database size and volume",
-      "description": "The MOKS database against its volume. MoksDatabaseVolumeFilling fires above 70%.",
+      "title": "Investigations by engine and outcome",
+      "description": "Finished investigations per bar. Engines: llm and deterministic (LangGraph), crewai, crewai_fallback, unified_agents and unified_rules; *_fallback means another engine wrote the report.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1441,8 +1402,74 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(moks_database_size_bytes{job=\"moks\"})",
-          "legendFormat": "database",
+          "expr": "sum by (mode, outcome) (increase(moks_investigations_total{job=\"moks\"}[$__interval]))",
+          "legendFormat": "{{mode}} · {{outcome}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 5,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "axisSoftMin": 0,
+            "barAlignment": 0
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "15m",
+      "id": 21,
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 27
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Jobs waiting",
+      "description": "Queued jobs per class (interactive = investigations) and the oldest due one, in minutes. Details on MOKS · Jobs, connectors and data.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (job_class) (moks_jobs_queued{job=\"moks\"})",
+          "legendFormat": "{{job_class}} queued",
           "refId": "A"
         },
         {
@@ -1450,14 +1477,14 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(moks_database_volume_bytes{job=\"moks\"})",
-          "legendFormat": "volume",
+          "expr": "max by (job_class) (moks_jobs_oldest_age_seconds{job=\"moks\"}) / 60",
+          "legendFormat": "{{job_class}} oldest (min)",
           "refId": "B"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
+          "unit": "short",
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
@@ -1491,18 +1518,18 @@
           "sort": "desc"
         }
       },
-      "id": 24,
+      "id": 22,
       "gridPos": {
         "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 41
+        "w": 8,
+        "x": 8,
+        "y": 27
       }
     },
     {
       "type": "timeseries",
-      "title": "Time since the last good backup",
-      "description": "Empty when no backup has ever succeeded. MoksBackupOverdue fires above 3 hours.",
+      "title": "Model spend by model",
+      "description": "Estimated LLM cost per bar, by model.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1513,24 +1540,24 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(time() - max(moks_backup_last_success_timestamp_seconds{job=\"moks\"})) and on() (max(moks_backup_last_success_timestamp_seconds{job=\"moks\"}) > 0)",
-          "legendFormat": "age",
+          "expr": "sum by (model) (increase(moks_llm_cost_usd_total{job=\"moks\"}[$__interval]))",
+          "legendFormat": "{{model}}",
           "refId": "A"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
+          "unit": "currencyUSD",
           "custom": {
-            "drawStyle": "line",
+            "drawStyle": "bars",
             "lineWidth": 1,
-            "fillOpacity": 12,
+            "fillOpacity": 70,
             "gradientMode": "none",
             "showPoints": "never",
             "pointSize": 5,
             "spanNulls": false,
             "stacking": {
-              "mode": "none",
+              "mode": "normal",
               "group": "A"
             },
             "axisSoftMin": 0,
@@ -1544,41 +1571,44 @@
       },
       "options": {
         "legend": {
-          "displayMode": "list",
+          "displayMode": "table",
           "placement": "bottom",
           "showLegend": true,
-          "calcs": []
+          "calcs": [
+            "sum"
+          ]
         },
         "tooltip": {
           "mode": "multi",
           "sort": "desc"
         }
       },
-      "id": 25,
+      "interval": "15m",
+      "id": 23,
       "gridPos": {
         "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 41
+        "w": 8,
+        "x": 16,
+        "y": 27
       }
     },
     {
       "type": "row",
-      "title": "Processes and telemetry",
+      "title": "Processes",
       "collapsed": false,
       "panels": [],
-      "id": 26,
+      "id": 24,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 49
+        "y": 35
       }
     },
     {
       "type": "timeseries",
       "title": "CPU by process",
-      "description": "CPU seconds per second.",
+      "description": "CPU seconds per second of each MOKS process. instance is the pod name with the pod-discovery scrape job, its IP with the DNS one.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1630,18 +1660,18 @@
           "sort": "desc"
         }
       },
-      "id": 27,
+      "id": 25,
       "gridPos": {
         "h": 8,
-        "w": 8,
+        "w": 12,
         "x": 0,
-        "y": 50
+        "y": 36
       }
     },
     {
       "type": "timeseries",
       "title": "Memory by process",
-      "description": "Resident memory.",
+      "description": "Resident memory of each MOKS process. The crewai worker grows with concurrent crews.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1693,93 +1723,62 @@
           "sort": "desc"
         }
       },
-      "id": 28,
+      "id": 26,
       "gridPos": {
         "h": 8,
-        "w": 8,
-        "x": 8,
-        "y": 50
+        "w": 12,
+        "x": 12,
+        "y": 36
       }
     },
     {
-      "type": "timeseries",
-      "title": "Trace pipeline",
-      "description": "The mk4 OpenTelemetry collector that carries MOKS's (and CrewAI's) spans to Tempo. Refused spans are lost.",
+      "type": "row",
+      "title": "Logs",
+      "collapsed": false,
+      "panels": [],
+      "id": 27,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      }
+    },
+    {
+      "type": "logs",
+      "title": "Warnings and errors",
+      "description": "Lines are logfmt after Alloy; their trace_id finds the trace in Tempo (main org, signed in). Full lines (with redacted errors) are in kubectl logs.",
       "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
+        "type": "loki",
+        "uid": "${logs}"
       },
       "targets": [
         {
           "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
+            "type": "loki",
+            "uid": "${logs}"
           },
-          "expr": "sum(rate(otelcol_receiver_accepted_spans{job=\"otel-collector\"}[$__rate_interval]))",
-          "legendFormat": "spans in",
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum(rate(otelcol_exporter_sent_spans{job=\"otel-collector\"}[$__rate_interval]))",
-          "legendFormat": "spans out",
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum(rate(otelcol_receiver_refused_spans{job=\"otel-collector\"}[$__rate_interval]))",
-          "legendFormat": "refused",
-          "refId": "C"
+          "expr": "{namespace=\"$namespace\", container=~\"api|worker|crewai|executor|terminal|reranker|embedder\", level=~\"warn|error\"}",
+          "refId": "A",
+          "queryType": "range"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "cps",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 12,
-            "gradientMode": "none",
-            "showPoints": "never",
-            "pointSize": 5,
-            "spanNulls": false,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            },
-            "axisSoftMin": 0,
-            "barAlignment": 0
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showCommonLabels": false,
+        "showLabels": false
       },
-      "id": 29,
+      "id": 28,
       "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 16,
-        "y": 50
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 45
       }
     }
   ],

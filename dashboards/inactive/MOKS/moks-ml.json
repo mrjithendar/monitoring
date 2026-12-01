@@ -21,18 +21,6 @@
   "weekStart": "",
   "links": [
     {
-      "title": "Live infrastructure",
-      "type": "link",
-      "url": "/grafana/d/live-infrastructure",
-      "icon": "dashboard",
-      "tooltip": "All public dashboards",
-      "asDropdown": false,
-      "includeVars": false,
-      "keepTime": false,
-      "targetBlank": false,
-      "tags": []
-    },
-    {
       "title": "MOKS dashboards",
       "type": "dashboards",
       "tags": [

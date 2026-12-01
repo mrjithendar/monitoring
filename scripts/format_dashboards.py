@@ -14,7 +14,7 @@ import sys
 
 from dashboards import DASHBOARDS, dump, entries, standardize
 
-GENERATED = (DASHBOARDS / "public" / "MOKS", DASHBOARDS / "public" / "RAG")
+GENERATED = (DASHBOARDS / "public" / "MOKS", DASHBOARDS / "inactive" / "MOKS", DASHBOARDS / "public" / "RAG")
 
 
 def main(argv: list[str]) -> int:

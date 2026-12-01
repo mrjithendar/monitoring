@@ -4,7 +4,7 @@ which data sources each org has, and the header every dashboard shares. Standard
     dashboards/public/<uid>.json             org "Public" (anyone, after Cloudflare's check), General folder
     dashboards/public/<Folder>/<uid>.json    org "Public", folder <Folder>
     dashboards/private/<Folder>/<uid>.json   the main org (signed-in only), folder <Folder>
-    dashboards/inactive/<Folder>/<uid>.json  kept, not deployed (what they show does not run on mk4 today)
+    dashboards/inactive/<Folder>/<uid>.json  kept, not deployed (what they show does not run on the cluster today)
 
 The deploy (scripts/render_configmaps.py) annotates each ConfigMap with <org>/<Folder>; Grafana's dashboard sidecar
 writes the file there and one file provider per org loads it (k8s-deployments, grafana.tf).

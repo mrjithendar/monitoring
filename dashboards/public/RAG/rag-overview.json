@@ -126,7 +126,7 @@
       "title": "",
       "options": {
         "mode": "markdown",
-        "content": "The shared retrieval platform behind jithendar.com's projects: **rag-api** (`/rag`) and **Open WebUI** (`/chat`) in front of **Qdrant** (vectors), **bge-m3** (embeddings), **docling-serve** (document parsing) and **LiteLLM** (Claude models). None of them exports metrics yet, so traffic comes from the Istio sidecars, resources from cAdvisor and the kubelet, and operations from rag-api's log events. Source: [moks-rag](https://github.com/mrjithendar/moks-rag). One component in detail: [RAG · Components](/grafana/d/rag-components)."
+        "content": "The shared retrieval platform behind jithendar.com's projects: **rag-api** (`/rag`) and **Open WebUI** (`/chat`) in front of **Qdrant** (vectors), **bge-m3** (embeddings), **docling-serve** (document parsing) and **LiteLLM** (Claude models). None of them exports metrics yet, so traffic comes from the Istio sidecars, resources from cAdvisor, and operations from rag-api's log events. Source: [moks-rag](https://github.com/mrjithendar/moks-rag). One component in detail: [RAG · Components](/grafana/d/rag-components)."
       },
       "id": 1,
       "gridPos": {
@@ -152,7 +152,7 @@
     {
       "type": "stat",
       "title": "Components",
-      "description": "Main container of each component, from cAdvisor: Running, or Down when it has not run for 5 minutes. Running is not ready: mk4 has no kube-state-metrics, so readiness is not recorded.",
+      "description": "Main container of each component, from cAdvisor: Running, or Down when it has not run for 5 minutes. Running is not ready: the cluster has no kube-state-metrics, so readiness is not recorded.",
       "datasource": {
         "type": "prometheus",
         "uid": "roboshop-prometheus"
@@ -509,8 +509,8 @@
     },
     {
       "type": "stat",
-      "title": "Vector storage",
-      "description": "Used space on Qdrant's 15 GiB Hetzner volume (collections sre_knowledge, cms_content, seo_intel). Points per collection need Qdrant's own /metrics, which Prometheus does not scrape yet.",
+      "title": "Qdrant's disk",
+      "description": "Used share of the disk that holds Qdrant's collections (sre_knowledge, cms_content, seo_intel): the root disk of Qdrant's node. The volume is k3s local-path storage, a directory on that disk, so its 15 Gi claim is not enforced and the kubelet does not measure it. Points per collection need Qdrant's own /metrics, which Prometheus does not scrape yet.",
       "datasource": {
         "type": "prometheus",
         "uid": "roboshop-prometheus"
@@ -521,7 +521,7 @@
             "type": "prometheus",
             "uid": "roboshop-prometheus"
           },
-          "expr": "max(kubelet_volume_stats_used_bytes{job=\"kubernetes-kubelet\", namespace=\"rag\", persistentvolumeclaim=~\"qdrant-storage-.*\"})",
+          "expr": "max((max by (node) (container_fs_usage_bytes{job=\"kubernetes-cadvisor\", id=\"/\", device=~\"/dev/(sd|vd|nvme|xvd).*\"}) / max by (node) (container_fs_limit_bytes{job=\"kubernetes-cadvisor\", id=\"/\", device=~\"/dev/(sd|vd|nvme|xvd).*\"})) and on (node) group by (node) (container_memory_working_set_bytes{job=\"kubernetes-cadvisor\", namespace=\"rag\", container=\"qdrant\"}))",
           "legendFormat": "__auto",
           "refId": "A",
           "instant": true,
@@ -531,20 +531,28 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
+          "unit": "percentunit",
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "green",
                 "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 0.9
               }
             ]
           },
           "color": {
             "mode": "thresholds"
           },
-          "noValue": "No volume"
+          "noValue": "Not running"
         },
         "overrides": []
       },
@@ -1601,8 +1609,8 @@
     },
     {
       "type": "bargauge",
-      "title": "Volumes",
-      "description": "Used share of each volume: Qdrant's collections (15 GiB) and bge-m3's model (10 GiB). Open WebUI's 2 GiB volume is on local-path storage, which the kubelet does not measure.",
+      "title": "Disks holding volumes",
+      "description": "Used share of the disk each volume lives on: Qdrant's collections (15 Gi claim), bge-m3's model (10 Gi) and Open WebUI's data (2 Gi). They are k3s local-path storage, directories on the root disk of their component's node: the kubelet does not measure them and the claims' sizes are not enforced, so that disk, shared with every pod on the node, is what fills up.",
       "datasource": {
         "type": "prometheus",
         "uid": "roboshop-prometheus"
@@ -1613,8 +1621,8 @@
             "type": "prometheus",
             "uid": "roboshop-prometheus"
           },
-          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{job=\"kubernetes-kubelet\", namespace=\"rag\"}) / max by (persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes{job=\"kubernetes-kubelet\", namespace=\"rag\"})",
-          "legendFormat": "{{persistentvolumeclaim}}",
+          "expr": "label_replace(max by (container) ((max by (node) (container_fs_usage_bytes{job=\"kubernetes-cadvisor\", id=\"/\", device=~\"/dev/(sd|vd|nvme|xvd).*\"}) / max by (node) (container_fs_limit_bytes{job=\"kubernetes-cadvisor\", id=\"/\", device=~\"/dev/(sd|vd|nvme|xvd).*\"})) * on (node) group_right group by (node, container) (container_memory_working_set_bytes{job=\"kubernetes-cadvisor\", namespace=\"rag\", container=~\"qdrant|ollama|open-webui\"})), \"container\", \"bge-m3\", \"container\", \"ollama\")",
+          "legendFormat": "{{container}}",
           "refId": "A",
           "instant": true,
           "range": false,

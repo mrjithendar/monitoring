@@ -181,7 +181,7 @@
     {
       "type": "stat",
       "title": "Containers running",
-      "description": "Main containers of this component that cAdvisor sees: 1, or 2 during a rollout. Running is not ready: mk4 has no kube-state-metrics.",
+      "description": "Main containers of this component that cAdvisor sees: 1, or 2 during a rollout. Running is not ready: the cluster has no kube-state-metrics.",
       "datasource": {
         "type": "prometheus",
         "uid": "roboshop-prometheus"
@@ -1393,8 +1393,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Volume",
-      "description": "The component's volume: Qdrant's collections and bge-m3's model. rag-api, docling-serve and LiteLLM keep no data; Open WebUI's volume is on local-path storage, which the kubelet does not measure.",
+      "title": "Node disk",
+      "description": "Root disk of the node this component runs on. Qdrant's collections, bge-m3's model and Open WebUI's data live there: k3s local-path volumes are directories on that disk, which the kubelet does not measure and whose claim sizes are not enforced. rag-api, docling-serve and LiteLLM keep no data. Every pod on the node shares the disk.",
       "datasource": {
         "type": "prometheus",
         "uid": "roboshop-prometheus"
@@ -1405,8 +1405,8 @@
             "type": "prometheus",
             "uid": "roboshop-prometheus"
           },
-          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{job=\"kubernetes-kubelet\", namespace=\"rag\", persistentvolumeclaim=~\".*${component}.*\"})",
-          "legendFormat": "used {{persistentvolumeclaim}}",
+          "expr": "max by (node) (container_fs_usage_bytes{job=\"kubernetes-cadvisor\", id=\"/\", device=~\"/dev/(sd|vd|nvme|xvd).*\"}) and on (node) group by (node) (container_memory_working_set_bytes{job=\"kubernetes-cadvisor\", namespace=\"rag\", pod=~\"${component}-.*\", container!=\"\", container!=\"POD\", container!=\"istio-proxy\"})",
+          "legendFormat": "used {{node}}",
           "refId": "A"
         },
         {
@@ -1414,8 +1414,8 @@
             "type": "prometheus",
             "uid": "roboshop-prometheus"
           },
-          "expr": "max by (persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes{job=\"kubernetes-kubelet\", namespace=\"rag\", persistentvolumeclaim=~\".*${component}.*\"})",
-          "legendFormat": "capacity {{persistentvolumeclaim}}",
+          "expr": "max by (node) (container_fs_limit_bytes{job=\"kubernetes-cadvisor\", id=\"/\", device=~\"/dev/(sd|vd|nvme|xvd).*\"}) and on (node) group by (node) (container_memory_working_set_bytes{job=\"kubernetes-cadvisor\", namespace=\"rag\", pod=~\"${component}-.*\", container!=\"\", container!=\"POD\", container!=\"istio-proxy\"})",
+          "legendFormat": "size {{node}}",
           "refId": "B"
         }
       ],

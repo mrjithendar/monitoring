@@ -28,11 +28,12 @@ def test_checks_pass(command):
 
 def test_folders_and_orgs():
     found = {(e.org, e.folder) for e in dashboards.entries()}
-    assert found == {("public", ""), ("public", "MOKS"), ("public", "Platform"), ("public", "RAG"),
-                     ("private", "Jithendar.com"), ("inactive", "RoboShop")}
-    # Jithendar.com's dashboards are private; everything else that runs on mk4 is public.
+    assert found == {("public", ""), ("public", "Platform"), ("public", "RAG"), ("private", "Jithendar.com"),
+                     ("inactive", "MOKS"), ("inactive", "RoboShop")}
+    # Jithendar.com's dashboards are private; everything else that runs on the cluster is public. MOKS SRE and
+    # RoboShop run nowhere today: inactive.
     assert all(e.org == "private" for e in dashboards.entries() if e.folder == "Jithendar.com")
-    assert all(e.org == "public" for e in dashboards.entries() if e.folder in ("MOKS", "Platform", "RAG"))
+    assert all(e.org == "public" for e in dashboards.entries() if e.folder in ("Platform", "RAG"))
 
 
 def test_folder_tags_are_unique_to_their_folder(boards):
@@ -47,9 +48,11 @@ def test_folder_tags_are_unique_to_their_folder(boards):
 def test_the_landing_page_links_every_platform_and_rag_dashboard(board):
     home = board(dashboards.HOME_UID)
     text = next(p["options"]["content"] for p in home["panels"] if p["type"] == "text")
-    linked = {e.path.stem for e in dashboards.entries() if e.folder in ("Platform", "RAG")}
-    assert linked <= set(re.findall(r"/grafana/d/([\w-]+)", text))
-    assert "/grafana/d/moks-overview" in text and "https://jithendar.com/" in text
+    found = set(re.findall(r"/grafana/d/([\w-]+)", text))
+    assert {e.path.stem for e in dashboards.entries() if e.folder in ("Platform", "RAG")} <= found
+    # Only to dashboards that are deployed: an inactive one is a dead link.
+    assert found <= {e.path.stem for e in dashboards.entries(deployed_only=True)}, found
+    assert "https://jithendar.com/" in text
 
 
 def test_every_public_dashboard_links_home_and_the_site(boards):
@@ -84,7 +87,7 @@ def test_render_one_configmap_per_deployed_dashboard():
         (key, body), = item["data"].items()
         assert key == f"{e.path.stem}.json" and json.loads(body)["uid"] == e.path.stem
         assert len(json.dumps(item)) < 1024 * 1024
-    assert not [n for n in names if "roboshop" in n]  # inactive: not deployed
+    assert not [n for n in names if "roboshop" in n or "moks-" in n]  # inactive: not deployed
 
 
 def test_render_output_is_a_kubernetes_list():

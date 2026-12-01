@@ -1,7 +1,7 @@
 {
   "uid": "platform-github-runner-pods",
   "title": "Platform · GitHub runner pods",
-  "description": "What the mk4 runner pods (namespace runners, one per job) use on the workers, from cAdvisor: CPU, memory against the runner container's limit, OOM kills, memory pressure. Jobs, queue and wait times: Platform · GitHub runners.",
+  "description": "What the runner pods of scale set contabo-k3s (namespace runners, one per job) use on the workers, from cAdvisor: CPU, memory against the runner container's limit, OOM kills, memory pressure. Jobs, queue and wait times: Platform · GitHub runners.",
   "tags": [
     "platform",
     "github-runners",

@@ -992,8 +992,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Model volume",
-      "description": "Hetzner volume bge-m3-models (10 Gi, the provider's minimum) holding the downloaded model.",
+      "title": "Disk holding the model",
+      "description": "Root disk of bge-m3's node, which holds its downloaded model: volume bge-m3-models (10 Gi claim) is k3s local-path storage, a directory on that disk, so the kubelet does not measure it and the claim's size is not enforced. Every pod on the node shares the disk.",
       "datasource": {
         "type": "prometheus",
         "uid": "roboshop-prometheus"
@@ -1012,7 +1012,7 @@
             "type": "prometheus",
             "uid": "roboshop-prometheus"
           },
-          "expr": "max(kubelet_volume_stats_used_bytes{job=\"kubernetes-kubelet\", namespace=\"rag\", persistentvolumeclaim=\"bge-m3-models\"})",
+          "expr": "max(max by (node) (container_fs_usage_bytes{job=\"kubernetes-cadvisor\", id=\"/\", device=~\"/dev/(sd|vd|nvme|xvd).*\"}) and on (node) group by (node) (container_memory_working_set_bytes{job=\"kubernetes-cadvisor\", namespace=\"rag\", pod=~\"bge-m3-.*\", container=\"ollama\"}))",
           "legendFormat": "used"
         },
         {
@@ -1021,8 +1021,8 @@
             "type": "prometheus",
             "uid": "roboshop-prometheus"
           },
-          "expr": "max(kubelet_volume_stats_capacity_bytes{job=\"kubernetes-kubelet\", namespace=\"rag\", persistentvolumeclaim=\"bge-m3-models\"})",
-          "legendFormat": "capacity"
+          "expr": "max(max by (node) (container_fs_limit_bytes{job=\"kubernetes-cadvisor\", id=\"/\", device=~\"/dev/(sd|vd|nvme|xvd).*\"}) and on (node) group by (node) (container_memory_working_set_bytes{job=\"kubernetes-cadvisor\", namespace=\"rag\", pod=~\"bge-m3-.*\", container=\"ollama\"}))",
+          "legendFormat": "size"
         }
       ],
       "fieldConfig": {
@@ -1045,7 +1045,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "capacity"
+              "options": "size"
             },
             "properties": [
               {
