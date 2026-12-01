@@ -1,7 +1,7 @@
 {
   "uid": "platform-github-runners",
   "title": "Platform · GitHub runners",
-  "description": "Scale set mk4 (runs-on: mk4) of the mrjithendar organization, from Actions Runner Controller's listener and controller (job arc): jobs, how long they wait for a runner pod and how long they run. Runner pods' CPU and memory: Platform · GitHub runner pods.",
+  "description": "Scale set contabo-k3s (runs-on: contabo-k3s) of the mrjithendar organization, from Actions Runner Controller's listener and controller (job arc): jobs, how long they wait for a runner pod and how long they run. Runner pods' CPU and memory: Platform · GitHub runner pods.",
   "tags": [
     "platform",
     "github-runners",
@@ -124,7 +124,7 @@
     {
       "type": "stat",
       "title": "Listener",
-      "description": "The pod in runners-system that long-polls GitHub for jobs queued for mk4 and scales the runner pods. Down: no job with runs-on: mk4 starts.",
+      "description": "The pod in runners-system that long-polls GitHub for jobs queued for contabo-k3s and scales the runner pods. Down: no job with runs-on: contabo-k3s starts.",
       "datasource": {
         "type": "prometheus",
         "uid": "roboshop-prometheus"
@@ -333,7 +333,7 @@
     {
       "type": "stat",
       "title": "Jobs waiting for a runner",
-      "description": "Jobs GitHub has assigned to mk4 that no runner has picked up yet: their pod is starting, pulling images, or Pending until a worker has room for its requests.",
+      "description": "Jobs GitHub has assigned to contabo-k3s that no runner has picked up yet: their pod is starting, pulling images, or Pending until a worker has room for its requests.",
       "datasource": {
         "type": "prometheus",
         "uid": "roboshop-prometheus"
@@ -587,7 +587,7 @@
     {
       "type": "stat",
       "title": "Jobs finished",
-      "description": "Jobs that ran on mk4 and finished, any result. A job name's first run after the listener starts is not counted: Prometheus needs a sample before it to see the increase.",
+      "description": "Jobs that ran on contabo-k3s and finished, any result. A job name's first run after the listener starts is not counted: Prometheus needs a sample before it to see the increase.",
       "datasource": {
         "type": "prometheus",
         "uid": "roboshop-prometheus"
@@ -762,7 +762,7 @@
     {
       "type": "stat",
       "title": "Wait for a runner (p95)",
-      "description": "From GitHub assigning a job to mk4 to a runner starting it: scheduling the pod (it stays Pending while no worker has room), pulling images, starting Docker, registering.",
+      "description": "From GitHub assigning a job to contabo-k3s to a runner starting it: scheduling the pod (it stays Pending while no worker has room), pulling images, starting Docker, registering.",
       "datasource": {
         "type": "prometheus",
         "uid": "roboshop-prometheus"
@@ -946,7 +946,7 @@
     {
       "type": "timeseries",
       "title": "Jobs assigned, running and waiting",
-      "description": "assigned: jobs GitHub gave to mk4 (running or waiting); running: on a runner; waiting: assigned minus running.",
+      "description": "assigned: jobs GitHub gave to contabo-k3s (running or waiting); running: on a runner; waiting: assigned minus running.",
       "datasource": {
         "type": "prometheus",
         "uid": "roboshop-prometheus"

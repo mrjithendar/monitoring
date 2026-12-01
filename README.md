@@ -1,6 +1,6 @@
 # monitoring
 
-The Grafana dashboards of **mk4**, the k3s cluster on Hetzner (four arm64 nodes) that runs
+The Grafana dashboards of **contabo-k3s**, the k3s cluster on Contabo (four amd64 nodes in the EU) that runs
 [jithendar.com](https://jithendar.com/) and its projects. Every dashboard for every project lives here and reaches
 Grafana through one workflow.
 
@@ -12,10 +12,10 @@ Grafana through one workflow.
 |---|---|---|
 | `dashboards/public/live-infrastructure.json` | org **Public**, General: the landing page | anyone |
 | `dashboards/public/Platform/` | org Public, folder Platform: cluster, Istio, PostgreSQL, Valkey, runners, embeddings, observability stack | anyone |
-| `dashboards/public/MOKS/` | org Public, folder MOKS: the MOKS SRE agent (written by `generators/moks/build.py`) | anyone |
 | `dashboards/public/RAG/` | org Public, folder RAG: the shared RAG platform in namespace `rag` ([moks-rag](https://github.com/mrjithendar/moks-rag); written by `generators/rag/build.py`) | anyone |
 | `dashboards/private/Jithendar.com/` | main org, folder Jithendar.com | signed in only |
-| `dashboards/inactive/RoboShop/` | not deployed: RoboShop does not run on mk4 today | nobody |
+| `dashboards/inactive/MOKS/` | not deployed: the MOKS SRE agent runs nowhere today (written by `generators/moks/build.py`; its docstring says how to bring them back) | nobody |
+| `dashboards/inactive/RoboShop/` | not deployed: RoboShop does not run on the cluster today | nobody |
 
 A dashboard's directory decides its org and folder, and its file name is its uid (`<uid>.json`), which also gives its
 URL: `/grafana/d/<uid>`. Keep uids stable once a dashboard is public: links to it live in articles and posts.
@@ -41,7 +41,7 @@ dashboard goes too. The Grafana side (sidecar, providers, the namespace and the 
 |---|---|---|---|
 | `roboshop-prometheus` | Prometheus | yes | yes |
 | `roboshop-loki` | Loki | yes | yes |
-| `tempo` | Tempo (traces in R2; replaced `jaeger` once k8s-deployments `tempo` is set) | no | yes |
+| `tempo` | Tempo (traces in R2; replaces `jaeger` once k8s-deployments' Tempo is on: on contabo-k3s, variables `TEMPO_R2_BUCKET`, `TEMPO_RETENTION` and secrets `TEMPO_R2_ACCESS_KEY_ID`, `TEMPO_R2_SECRET_ACCESS_KEY` of environment `contabo-k3s`). Until then the trace panels have no data source | no | yes |
 
 Anyone who opens the public Grafana can run their own queries against Prometheus and Loki through Grafana's API, not
 only the dashboards' queries (Grafana OSS cannot limit that). Loki holds the logs of every namespace, jithendar.com's
@@ -67,7 +67,7 @@ only the dashboards' queries (Grafana OSS cannot limit that). Loki holds the log
 
 ### Does it show data?
 
-Static checks cannot tell. With port-forwards to mk4, `scripts/audit_live.py` runs every query against the live
+Static checks cannot tell. With port-forwards to the cluster, `scripts/audit_live.py` runs every query against the live
 Prometheus and Loki and lists the panels that error, read a metric Prometheus never stored, or return nothing:
 
 ```bash
@@ -76,11 +76,15 @@ kubectl -n monitoring port-forward svc/loki 13100:3100 &
 python3 scripts/audit_live.py               # or: python3 scripts/audit_live.py platform-redis
 ```
 
-Variables take their first value, so `rag-components` is audited for rag-api only; its volume and internet panels
-are empty there by design.
+Variables take their first value, so `rag-components` is audited for rag-api only; its internet panels are empty
+there by design.
 
 Empty is not always wrong: a panel of failures is empty while nothing fails, and a counter appears only after its
 first event.
+
+Volumes are k3s local-path storage (directories on a node's disk), which the kubelet does not measure: there is no
+`kubelet_volume_stats_*`. Panels about a volume read the root disk of the node its pod runs on (cAdvisor,
+`container_fs_*{id="/"}`).
 
 ## Deploying
 

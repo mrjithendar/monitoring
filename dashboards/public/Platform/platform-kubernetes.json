@@ -1,7 +1,7 @@
 {
   "uid": "platform-kubernetes",
   "title": "Platform · Kubernetes cluster",
-  "description": "Nodes, namespaces and pods of mk4, the k3s cluster on Hetzner (arm64) that runs jithendar.com: CPU, memory, network and restarts from cAdvisor and the kubelet.",
+  "description": "Nodes, namespaces and pods of the k3s cluster on Contabo (amd64) that runs jithendar.com: CPU, memory, network and restarts from cAdvisor and the kubelet.",
   "tags": [
     "platform",
     "kubernetes",

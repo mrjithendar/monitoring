@@ -66,8 +66,11 @@ def test_embeddings_queries_select_bge_m3_only(board):
                 assert 'destination_service_namespace="rag"' in labels and 'job="envoy-stats"' in labels, labels
                 # bge-m3's own sidecar; the callers' sidecars only for requests that never reached the pod.
                 assert 'reporter="destination"' in labels or ('reporter="source"' in labels and UNDELIVERED in labels), labels
-        elif "kubelet_volume_stats" in expr:
-            assert 'persistentvolumeclaim="bge-m3-models"' in expr and 'namespace="rag"' in expr, expr
+        elif "container_fs_" in expr:
+            # The model's volume is k3s local-path storage, which the kubelet does not measure: the root disk of
+            # bge-m3's node instead, found through bge-m3's own series.
+            assert 'id="/"' in expr and "and on (node) group by (node) (container_memory_working_set_bytes{" in expr, expr
+            assert 'namespace="rag", pod=~"bge-m3-.*", container="ollama"' in expr, expr
         else:
             assert "container_" in expr and 'namespace="rag"' in expr and 'pod=~"bge-m3-.*"' in expr, expr
 

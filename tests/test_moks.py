@@ -1,5 +1,6 @@
 """The MOKS dashboards (generators/moks/build.py): moved from moks-sre-agent's backend/tests/test_grafana_dashboards.py and
-k8s-deployments' tests/test_moks_monitoring.py. Whether each metric has data on mk4: scripts/audit_live.py."""
+k8s-deployments' tests/test_moks_monitoring.py. Inactive (not deployed) while MOKS SRE runs nowhere. Whether each
+metric has data: scripts/audit_live.py."""
 import importlib.util
 import re
 
@@ -20,7 +21,8 @@ def build():
 
 def test_the_folder_has_the_six_dashboards_build_py_writes(build):
     assert sorted(build.render()) == FILES
-    assert sorted(p.name for p in (ROOT / "dashboards/public/MOKS").glob("*.json")) == FILES
+    assert sorted(p.name for p in build.OUT.glob("*.json")) == FILES
+    assert not (ROOT / "dashboards" / ("public" if build.ORG == "inactive" else "inactive") / "MOKS").exists()
 
 
 @pytest.mark.parametrize("name", FILES)

@@ -868,7 +868,7 @@
       "gridPos": {
         "x": 0,
         "y": 28,
-        "w": 8,
+        "w": 12,
         "h": 8
       }
     },
@@ -925,59 +925,9 @@
       },
       "id": 18,
       "gridPos": {
-        "x": 8,
+        "x": 12,
         "y": 28,
-        "w": 8,
-        "h": 8
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Content audits",
-      "description": "Stored when an article's content changed since its last audit.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "roboshop-prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "roboshop-prometheus"
-          },
-          "expr": "sum(increase(seo_content_audits_total{job=\"jithendar-com\"}[$__interval]))",
-          "legendFormat": "audits"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "lineWidth": 2,
-            "fillOpacity": 10,
-            "stacking": {
-              "mode": "normal"
-            },
-            "drawStyle": "bars"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "id": 19,
-      "gridPos": {
-        "x": 16,
-        "y": 28,
-        "w": 8,
+        "w": 12,
         "h": 8
       }
     },

@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Builds the MOKS Grafana dashboards in dashboards/public/MOKS/ (org Public, folder MOKS).
+"""Builds the MOKS Grafana dashboards in dashboards/inactive/MOKS/ (not deployed).
 
     python3 generators/moks/build.py           # write the JSON files
     python3 generators/moks/build.py --check   # exit 1 when a file differs from what this script builds (CI)
 
-Edit the dashboards here, not in the JSON: tests/test_moks_build.py fails when the files and this script disagree.
+Inactive since 2026-12-01: MOKS SRE was removed from mk4 on 2026-11-29 and is not deployed on contabo-k3s, so every
+panel was empty. When it runs again: set ORG back to "public" (org Public, folder MOKS), `git mv dashboards/inactive/MOKS
+dashboards/public/MOKS`, run this script, and link moks-overview from the landing page
+(dashboards/public/live-infrastructure.json) again.
+
+Edit the dashboards here, not in the JSON: tests/test_moks.py fails when the files and this script disagree.
 Moved from mrjithendar/moks-sre-agent (deploy/grafana/build.py) on 2026-11-24; the metrics they read are defined there
-(backend/moks/observability.py, reranker/app.py). Whether each one has data on mk4: scripts/audit_live.py.
+(backend/moks/observability.py, reranker/app.py). Whether each one has data: scripts/audit_live.py.
 
 Queries select job="moks" (moks-sre-agent: deploy/grafana/prometheus-scrape.yaml). Panels that split by process use `instance` and the
 `component` variable, which needs the pod-discovery scrape job: with the DNS job every series has only a pod IP, and
@@ -23,7 +28,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from dashboards import dump, standardize  # noqa: E402
 
-OUT = ROOT / "dashboards" / "public" / "MOKS"
+ORG = "inactive"  # "public" once MOKS SRE runs again (see above)
+OUT = ROOT / "dashboards" / ORG / "MOKS"
 PROM = {"type": "prometheus", "uid": "${datasource}"}
 LOKI = {"type": "loki", "uid": "${logs}"}
 J = 'job="moks"'
@@ -562,7 +568,7 @@ DASHBOARDS = {"moks-overview.json": overview, "moks-crewai.json": crewai, "moks-
 
 
 def render() -> dict[str, str]:
-    return {name: dump(standardize(build(), "public", "MOKS")) for name, build in DASHBOARDS.items()}
+    return {name: dump(standardize(build(), ORG, "MOKS")) for name, build in DASHBOARDS.items()}
 
 
 def main(argv: list[str]) -> int:

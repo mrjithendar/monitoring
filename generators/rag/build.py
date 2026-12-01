@@ -4,19 +4,20 @@
     python3 generators/rag/build.py           # write the JSON files
     python3 generators/rag/build.py --check   # exit 1 when a file differs from what this script builds (CI)
 
-The platform is mrjithendar/moks-rag, namespace rag on mk4: rag-api (jithendar.com/rag) and Open WebUI
-(jithendar.com/chat) in front of Qdrant, bge-m3 (Ollama), docling-serve and LiteLLM. None of them exports metrics that
-Prometheus scrapes, so the dashboards read what the cluster already collects:
+The platform is mrjithendar/moks-rag, namespace rag: rag-api (jithendar.com/rag) and Open WebUI (jithendar.com/chat)
+in front of Qdrant, bge-m3 (Ollama), docling-serve and LiteLLM. None of them exports metrics that Prometheus scrapes,
+so the dashboards read what the cluster already collects:
 
     traffic      the Istio sidecars (job envoy-stats): istio_requests_total, its latency histogram, istio_tcp_* for
                  connections that leave the mesh
-    resources    cAdvisor (job kubernetes-cadvisor) and the kubelet's volume stats (job kubernetes-kubelet)
+    resources    cAdvisor (job kubernetes-cadvisor): containers, and the root disk of each node, which holds the
+                 volumes (see DISK)
     operations   rag-api's log events in Loki. Alloy keeps only allowlisted fields (k8s-deployments:
                  observability/loki/config.alloy): the `event` name survives, rag-api's path, status_code, duration_ms,
                  service and collection do not.
 
 Edit the dashboards here, not in the JSON: tests/test_rag.py and the --check in CI fail when they disagree. Whether
-each query has data on mk4: python3 scripts/audit_live.py rag. Standard library only.
+each query has data on the cluster: python3 scripts/audit_live.py rag. Standard library only.
 """
 from __future__ import annotations
 
@@ -39,8 +40,14 @@ COMPONENTS = {"rag-api": "rag-api", "open-webui": "open-webui", "qdrant": "qdran
               "docling-serve": "docling-serve", "litellm": "litellm"}
 
 CADVISOR = 'job="kubernetes-cadvisor", namespace="rag"'
-KUBELET = 'job="kubernetes-kubelet", namespace="rag"'
 APP = f'{CADVISOR}, container=~"{"|".join(COMPONENTS.values())}"'  # the main containers, not the sidecars
+# Every volume in rag is k3s local-path storage: a directory on the root disk of the node it was made on, and its pod
+# always runs there. The kubelet does not measure such volumes (no kubelet_volume_stats_*) and a claim's size is not
+# enforced, so that disk, shared with every pod on the node, is what fills up. cAdvisor reports it for the root cgroup
+# (id "/"); the devices are Platform · Kubernetes's. A pod's own series carry its node, which finds the disk.
+DISK = 'job="kubernetes-cadvisor", id="/", device=~"/dev/(sd|vd|nvme|xvd).*"'
+# Components with a volume: Qdrant's collections, bge-m3's model, Open WebUI's data.
+VOLUMES = ("qdrant", "bge-m3", "open-webui")
 # What each service's own sidecar answered: it survives the callers' restarts.
 MESH_IN = 'job="envoy-stats", reporter="destination", destination_service_namespace="rag"'
 # Requests a caller's sidecar could not get to a pod (no healthy pod, connection failed, overflow, no route): only the
@@ -115,6 +122,26 @@ def range_p95(service: str) -> str:
 
 def events(event: str) -> str:
     return f'sum(count_over_time({RAG_API_LOGS} | logfmt | event="{event}" [$__range])) or vector(0)'
+
+
+def disk(metric: str = "") -> str:
+    """By node, the root disk: `metric` (container_fs_usage_bytes for used, container_fs_limit_bytes for size), or
+    without one the used share."""
+    if metric:
+        return f"max by (node) ({metric}{{{DISK}}})"
+    return f"(max by (node) (container_fs_usage_bytes{{{DISK}}}) / max by (node) (container_fs_limit_bytes{{{DISK}}}))"
+
+
+def node_disk(containers: str, metric: str = "") -> str:
+    """disk(metric) of the nodes where the `containers` run, by node."""
+    return f"{disk(metric)} and on (node) group by (node) (container_memory_working_set_bytes{{{containers}}})"
+
+
+def disk_by_component(components: tuple[str, ...]) -> str:
+    """Per component, the used share of the root disk of the node it runs on (several can share a node)."""
+    containers = sel(CADVISOR, f'container=~"{"|".join(COMPONENTS[c] for c in components)}"')
+    return by_component(f"max by (container) ({disk()} * on (node) group_right "
+                        f"group by (node, container) (container_memory_working_set_bytes{{{containers}}}))")
 
 
 # ---- panels -------------------------------------------------------------------------------------------------------
@@ -249,11 +276,12 @@ def overview() -> dict[str, Any]:
         text("The shared retrieval platform behind jithendar.com's projects: **rag-api** (`/rag`) and **Open WebUI** "
              "(`/chat`) in front of **Qdrant** (vectors), **bge-m3** (embeddings), **docling-serve** (document parsing) "
              "and **LiteLLM** (Claude models). None of them exports metrics yet, so traffic comes from the Istio "
-             f"sidecars, resources from cAdvisor and the kubelet, and operations from rag-api's log events. Source: [moks-rag]({REPO}). "
+             f"sidecars, resources from cAdvisor, and operations from rag-api's log events. Source: [moks-rag]({REPO}). "
              "One component in detail: [RAG · Components](/grafana/d/rag-components)."),
         row("Now"),
         stat("Components", running, "Main container of each component, from cAdvisor: Running, or Down when it has not "
-             "run for 5 minutes. Running is not ready: mk4 has no kube-state-metrics, so readiness is not recorded.",
+             "run for 5 minutes. Running is not ready: the cluster has no kube-state-metrics, so readiness is not "
+             "recorded.",
              mappings=RUNNING, steps=[("red", None), ("green", 1)], w=24, h=3, legend="{{container}}", named=True),
         stat("API requests", f"{requests_in(RAG_API)} or vector(0)",
              "Requests to rag-api in the time range, from any caller: the gateway (jithendar.com/rag), Open WebUI and "
@@ -267,10 +295,11 @@ def overview() -> dict[str, Any]:
         stat("API p95", range_p95(RAG_API), "95th percentile of rag-api's response time "
              "in the time range. A chat answer streams: its time runs to the end of the answer.", unit="ms",
              no_value="No requests"),
-        stat("Vector storage", f'max(kubelet_volume_stats_used_bytes{{{KUBELET}, persistentvolumeclaim=~"qdrant-storage-.*"}})',
-             "Used space on Qdrant's 15 GiB Hetzner volume (collections sre_knowledge, cms_content, seo_intel). Points "
-             "per collection need Qdrant's own /metrics, which Prometheus does not scrape yet.", unit="bytes",
-             no_value="No volume"),
+        stat("Qdrant's disk", "max(" + node_disk(sel(CADVISOR, 'container="qdrant"')) + ")",
+             "Used share of the disk that holds Qdrant's collections (sre_knowledge, cms_content, seo_intel): the root "
+             "disk of Qdrant's node. The volume is k3s local-path storage, a directory on that disk, so its 15 Gi "
+             "claim is not enforced and the kubelet does not measure it. Points per collection need Qdrant's own "
+             "/metrics, which Prometheus does not scrape yet.", unit="percentunit", steps=FULL, no_value="Not running"),
         stat("Since last start", f"time() - max(container_start_time_seconds{{{APP}}})", "Time since the most recently "
              "started main container started: a rollout, a restart or a crash. The purple marks on the graphs say "
              "which one.", unit="dtdurations", no_value="Not running"),
@@ -328,11 +357,11 @@ def overview() -> dict[str, Any]:
            "Share of scheduling periods in which a container hit its CPU limit and waited. Slow answers with high "
            "throttling need a higher limit, not a faster model. bge-m3 has no limit and no series.",
            unit="percentunit", w=8),
-        bars("Volumes", [q(f"max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{{{KUBELET}}}) / "
-                           f"max by (persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes{{{KUBELET}}})",
-                           "{{persistentvolumeclaim}}")],
-             "Used share of each volume: Qdrant's collections (15 GiB) and bge-m3's model (10 GiB). Open WebUI's 2 GiB "
-             "volume is on local-path storage, which the kubelet does not measure.", steps=FULL),
+        bars("Disks holding volumes", [q(disk_by_component(VOLUMES), "{{container}}")],
+             "Used share of the disk each volume lives on: Qdrant's collections (15 Gi claim), bge-m3's model (10 Gi) "
+             "and Open WebUI's data (2 Gi). They are k3s local-path storage, directories on the root disk of their "
+             "component's node: the kubelet does not measure them and the claims' sizes are not enforced, so that "
+             "disk, shared with every pod on the node, is what fills up.", steps=FULL),
         ts("Network by component", [q(f"sum by (component) ({pod_component(f'rate(container_network_receive_bytes_total{{{CADVISOR}}}[$__rate_interval])')})",
                                       "{{component}} received"),
                                     q(f"sum by (component) ({pod_component(f'rate(container_network_transmit_bytes_total{{{CADVISOR}}}[$__rate_interval])')})",
@@ -362,7 +391,7 @@ def components() -> dict[str, Any]:
         row("Now"),
         stat("Containers running", f"count(container_memory_working_set_bytes{{{MAIN}}}) or vector(0)",
              "Main containers of this component that cAdvisor sees: 1, or 2 during a rollout. Running is not ready: "
-             "mk4 has no kube-state-metrics.", mappings=[RUNNING[0]], steps=[("red", None), ("green", 1)]),
+             "the cluster has no kube-state-metrics.", mappings=[RUNNING[0]], steps=[("red", None), ("green", 1)]),
         stat("Uptime", f"time() - max(container_start_time_seconds{{{MAIN}}})", "Since the main container last started: "
              "a rollout, a restart or a crash.", unit="dtdurations", no_value="Not running"),
         stat("Requests in", f"{requests_in(SERVICE)} or vector(0)", "Requests to this component in the time range: what "
@@ -422,12 +451,12 @@ def components() -> dict[str, Any]:
         ts("Network", [q(rate("container_network_receive_bytes_total", sel(CADVISOR, POD)), "received"),
                        q(rate("container_network_transmit_bytes_total", sel(CADVISOR, POD)), "sent")],
            "Bytes in and out of the pod, sidecar included.", unit="Bps", w=8),
-        ts("Volume", [q(f'max by (persistentvolumeclaim) (kubelet_volume_stats_used_bytes{{{KUBELET}, persistentvolumeclaim=~".*${{component}}.*"}})',
-                        "used {{persistentvolumeclaim}}"),
-                      q(f'max by (persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes{{{KUBELET}, persistentvolumeclaim=~".*${{component}}.*"}})',
-                        "capacity {{persistentvolumeclaim}}")],
-           "The component's volume: Qdrant's collections and bge-m3's model. rag-api, docling-serve and LiteLLM keep "
-           "no data; Open WebUI's volume is on local-path storage, which the kubelet does not measure.", unit="bytes", w=8),
+        ts("Node disk", [q(node_disk(MAIN, "container_fs_usage_bytes"), "used {{node}}"),
+                         q(node_disk(MAIN, "container_fs_limit_bytes"), "size {{node}}")],
+           "Root disk of the node this component runs on. Qdrant's collections, bge-m3's model and Open WebUI's data "
+           "live there: k3s local-path volumes are directories on that disk, which the kubelet does not measure and "
+           "whose claim sizes are not enforced. rag-api, docling-serve and LiteLLM keep no data. Every pod on the node "
+           "shares the disk.", unit="bytes", w=8),
 
         row("Logs"),
         ts("Log lines by event", [q(f"sum by (container, event) (count_over_time({pod_logs} | logfmt [$__interval]))",

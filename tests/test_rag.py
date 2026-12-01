@@ -1,5 +1,5 @@
 """The RAG platform's dashboards (generators/rag/build.py), for mrjithendar/moks-rag in namespace rag. Whether each query
-has data on mk4: scripts/audit_live.py rag."""
+has data on the cluster: scripts/audit_live.py rag."""
 import importlib.util
 import re
 

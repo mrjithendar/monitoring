@@ -785,7 +785,7 @@
     {
       "type": "table",
       "title": "Requests (newest first): click a trace id",
-      "description": "One completion line per request (Loki, event=http_request_completed), filtered by Route, Status and Min duration. Click a trace id to show its trace and log lines below, or open it in Explore. Tempo keeps traces for its retention (k8s-deployments vars/mk4.tfvars, tempo.retention); older ids no longer resolve.",
+      "description": "One completion line per request (Loki, event=http_request_completed), filtered by Route, Status and Min duration. Click a trace id to show its trace and log lines below, or open it in Explore. Tempo keeps traces for its retention (k8s-deployments: variable TEMPO_RETENTION of environment contabo-k3s); older ids no longer resolve.",
       "datasource": {
         "type": "loki",
         "uid": "roboshop-loki"

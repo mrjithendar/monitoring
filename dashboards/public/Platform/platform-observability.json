@@ -1,7 +1,7 @@
 {
   "uid": "platform-observability",
   "title": "Platform · Observability stack",
-  "description": "The monitoring itself: Prometheus, Loki and Alloy on mk4. Ingestion, dropped data, latency, series and storage.",
+  "description": "The monitoring itself: Prometheus, Loki and Alloy. Ingestion, dropped data, latency, series and storage.",
   "tags": [
     "platform",
     "observability",
